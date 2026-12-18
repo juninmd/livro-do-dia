@@ -6,7 +6,7 @@ livro-do-dia: a Telegram bot that posts one book a day (cover, synopsis, takeawa
 
 - Bun, TypeScript, SQLite (`src/db.ts`), node-cron, Telegram Bot API.
 - AI: OpenAI-compatible endpoint (`src/ai.ts`), configured by env.
-- Container: `oven/bun:1-slim`, data at `/data` (`DB_PATH=/data/store.db`).
+- Container: `oven/bun:1-alpine`, data at `/data` (`DB_PATH=/data/store.db`).
 
 ## Commands
 
