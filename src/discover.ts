@@ -364,7 +364,9 @@ async function searchSubject(query: string, category: string): Promise<CatalogBo
     if ((info.description?.length ?? 0) < 200) continue;
     if ((info.pageCount ?? 0) < 100) continue;
     if (!info.imageLinks?.thumbnail) continue;
-    out.push({ title: info.title.trim(), author: info.authors[0]!.trim(), category });
+    const author = info.authors[0]?.trim();
+    if (!author) continue;
+    out.push({ title: info.title.trim(), author, category });
   }
   return out;
 }

@@ -26,6 +26,17 @@ describe("split", () => {
     const parts = split(`curto\n${"y".repeat(30)}`, 12);
     expect(parts.every((p) => p.length > 0 && p.length <= 12)).toBe(true);
   });
+
+  test("preserva o texto exatamente, sem injetar quebras em linhas longas", () => {
+    const text = `início\n${"z".repeat(35)}\nfim\n\n${"w".repeat(11)}`;
+    const parts = split(text, 12);
+    expect(parts.join("")).toBe(text);
+    expect(parts.every((p) => p.length > 0 && p.length <= 12)).toBe(true);
+  });
+
+  test("max inválido falha em vez de travar", () => {
+    expect(() => split("abc", 0)).toThrow(RangeError);
+  });
 });
 
 describe("entrega", () => {

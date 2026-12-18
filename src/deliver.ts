@@ -19,8 +19,14 @@ export function layoutPost(head: string, tagline: string, sections: string) {
   const full = `${header}\n\n${sections}`;
   if (full.length <= CAPTION_MAX) return { caption: full, full, rest: "" };
   if (header.length <= CAPTION_MAX) return { caption: header, full, rest: sections };
+  if (head.length > CAPTION_MAX) {
+    const rest = [head.slice(CAPTION_MAX), tagline.trim(), sections]
+      .filter(Boolean)
+      .join("\n\n");
+    return { caption: head.slice(0, CAPTION_MAX), full, rest };
+  }
   const rest = tagline ? `${tagline.trim()}\n\n${sections}` : sections;
-  return { caption: head.slice(0, CAPTION_MAX), full, rest };
+  return { caption: head, full, rest };
 }
 
 export interface Senders {
@@ -39,8 +45,10 @@ export async function deliverPost(
 ): Promise<boolean> {
   if (!post.cover) return send.text(post.full);
   if (await send.photo(post.cover, post.caption)) {
-    if (post.rest) await send.text(post.rest);
-    return true;
+    if (!post.rest) return true;
+    const restOk = await send.text(post.rest);
+    if (!restOk) console.error("[post] falha ao enviar a continuação");
+    return restOk;
   }
   console.error("[post] Telegram recusou a capa — enviando o post só em texto");
   return send.text(post.full);
