@@ -133,7 +133,7 @@ docker build -t livro-do-dia .
 docker run --rm --env-file .env -v livro-do-dia-data:/data livro-do-dia
 ```
 
-A imagem é `oven/bun:1-slim`, instala com `--frozen-lockfile --production`, copia `package.json`, `bun.lock` e `src/`, e roda `bun run src/index.ts --post`. Ela é de **uma execução só**: publica e sai. O agendamento fica por conta de quem orquestra — cron do host, CronJob do Kubernetes ou o timer que você já usa.
+A imagem é `oven/bun:1-alpine`, instala com `--frozen-lockfile --production`, copia `package.json`, `bun.lock` e `src/`, e roda `bun run src/index.ts --post`. Ela é de **uma execução só**: publica e sai. O agendamento fica por conta de quem orquestra — cron do host, CronJob do Kubernetes ou o timer que você já usa.
 
 O `DB_PATH` da imagem é `/data/store.db`; sem um volume em `/data`, o catálogo e o histórico de rodadas se perdem a cada container. O `.env` não é copiado para a imagem: passe as variáveis por `--env-file` ou pelo orquestrador.
 
@@ -173,7 +173,7 @@ O bot degrada em vez de quebrar:
 
 ## Testes
 
-Os testes usam o runner do Bun (`bun test`) e ficam ao lado do código (`src/*.test.ts`). Hoje cobrem a divisão de mensagens do Telegram (`split`).
+Os testes usam o runner do Bun (`bun test`) e ficam ao lado do código (`src/*.test.ts`). Hoje cobrem `split` e o fallback de foto/texto do Telegram (`telegram.test.ts`), a legenda/continuação e entrega do post (`deliver.test.ts`), e a validação da capa (`books.test.ts`).
 
 ```bash
 bun run test
@@ -182,7 +182,7 @@ bunx biome check .    # só reporta, não escreve
 bun run preview
 ```
 
-`bun run lint` usa Biome 2.5.2 e roda com `--write`: ele corrige os arquivos em vez de só reportar. O CI (`.github/workflows/ci.yml`) roda `bun run typecheck`, `bunx biome check .` (sem escrever) e `bun run test`.
+`bun run lint` usa Biome 2.6.11 e roda com `--write`: ele corrige os arquivos em vez de só reportar. O CI (`.github/workflows/ci.yml`) roda `bun run typecheck`, `bunx biome check .` (sem escrever) e `bun run test`.
 
 ## Imagens
 
@@ -209,7 +209,7 @@ bun run preview
 - **O link de compra é uma busca**, não a página do livro. ASIN muda por edição e o ISBN que as APIs devolvem costuma ser da edição em inglês, que não existe na loja brasileira. Por isso o link é `amazon.com.br/s?k=<título + autor>&i=stripbooks`, opcionalmente com a tag de afiliado.
 - **O texto que sai da máquina:** título, autor, categoria e trecho da descrição da editora vão para o endpoint de IA; título e autor vão para a Google Books, a Open Library e a Amazon; e o post montado, com a URL da capa, vai para o Telegram. O banco e o token ficam locais.
 - **Descoberta é lenta por natureza.** Cada candidato custa uma ou mais chamadas HTTP; `discover()` busca no máximo 5 livros por execução e desiste cedo quando a cota fecha.
-- **Um post por execução.** O `--loop` agenda, mas não há fila nem retry. Se o envio falhar, o erro é logado e o livro é marcado como postado mesmo assim — a indicação se perde e não volta na próxima rodada.
+- **Um post por execução.** O `--loop` agenda, mas não há fila nem retry. Se nenhum chat receber o post, o erro é logado e o livro não é marcado como postado — ele continua na fila para a próxima execução; se ao menos um chat receber, o livro avança na rotação.
 - **Fuso fixo.** O cron usa `America/Sao_Paulo` e a data do post usa o mesmo fuso; rodar em outra região não muda o horário do agendamento.
 
 ## Licença

@@ -231,13 +231,32 @@ export async function coverWorks(url: string): Promise<boolean> {
       headers: { "user-agent": OPEN_LIBRARY_UA },
       signal: AbortSignal.timeout(15000),
     });
-    if (!res.ok) return false;
     const type = res.headers.get("content-type") ?? "";
-    const size = (await res.arrayBuffer()).byteLength;
+    if (!res.ok || !type.startsWith("image/")) {
+      await res.body?.cancel();
+      return false;
+    }
     // a Open Library devolve um GIF de 1px quando não tem a capa
-    return type.startsWith("image/") && size > 3000;
+    return await hasMoreThan(res, 3000);
   } catch {
     return false;
+  }
+}
+
+/** Lê só o suficiente do corpo para confirmar o tamanho mínimo e cancela o resto. */
+async function hasMoreThan(res: Response, min: number): Promise<boolean> {
+  if (!res.body) return (await res.arrayBuffer()).byteLength > min;
+  const reader = res.body.getReader();
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return false;
+      total += value.byteLength;
+      if (total > min) return true;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
   }
 }
 
