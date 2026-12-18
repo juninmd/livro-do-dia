@@ -94,21 +94,20 @@ async function call(method: string, body: Record<string, unknown>): Promise<bool
 
 const stripMarkdown = (s: string) => s.replace(/[*_`[\]]/g, "");
 
-/** Quebra por linha em pedaços de até `max`; uma linha maior que `max` é cortada ao meio, nunca vira pedaço vazio ou grande demais. */
+/** Quebra em pedaços de até `max` caracteres, preferindo quebras de linha e preservando o texto. */
 export function split(text: string, max: number): string[] {
+  if (max < 1) throw new RangeError("max precisa ser maior que zero");
   if (text.length <= max) return [text];
   const out: string[] = [];
-  let buf = "";
-  for (const raw of text.split("\n")) {
-    for (let i = 0; i === 0 || i < raw.length; i += max - 1) {
-      const line = raw.slice(i, i + max - 1);
-      if (buf && buf.length + line.length + 1 > max) {
-        out.push(buf);
-        buf = "";
-      }
-      buf += `${line}\n`;
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(start + max, text.length);
+    if (end < text.length) {
+      const nl = text.lastIndexOf("\n", end - 1);
+      if (nl > start) end = nl + 1;
     }
+    out.push(text.slice(start, end));
+    start = end;
   }
-  if (buf) out.push(buf);
   return out;
 }
