@@ -1,4 +1,4 @@
-import { chat, parseJsonObject } from "./ai.ts";
+import { chatJson } from "./ai.ts";
 import { amazonLink } from "./amazon.ts";
 import {
   type BookMeta,
@@ -52,8 +52,10 @@ async function enrich(book: BookRow, meta: BookMeta | null): Promise<Enrichment>
     .join("\n");
 
   try {
-    const raw = await chat(SYSTEM, `Livro:\n${ficha}\n\nGere a indicação do dia.`);
-    const data = parseJsonObject<Partial<Enrichment>>(raw);
+    const data = await chatJson<Partial<Enrichment>>(
+      SYSTEM,
+      `Livro:\n${ficha}\n\nGere a indicação do dia.`,
+    );
     return {
       tituloOriginal: data.tituloOriginal?.trim() || "",
       tagline: data.tagline?.trim() || "",
