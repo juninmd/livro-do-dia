@@ -59,7 +59,7 @@ catálogo fixo (src/config/catalog.ts, 61 títulos)
 ```
 
 1. **Catálogo.** `src/config/catalog.ts` traz 61 livros com título em português, autor e categoria. No boot, `syncCatalog()` insere os que faltam e atualiza título/autor/categoria dos existentes, sem tocar em `rounds`/`posted_at`.
-2. **Rodízio.** `nextBook()` escolhe o livro com menos rodadas postadas, depois o que ficou mais tempo sem aparecer (`posted_at` nulo primeiro), desempatando por `slug`. Só repete quando o catálogo inteiro girou.
+2. **Rodízio.** `nextBook()` escolhe um livro inédito (`posted_at` nulo); se não houver, o que está há mais tempo sem aparecer, desempatando por `slug`. Só repete quando o catálogo inteiro girou, e um livro novo vai para o fim da fila depois de sair uma vez.
 3. **Metadados.** Google Books primeiro (capa, sinopse da editora, ano, páginas, editora, ISBN), Open Library como fallback.
 4. **Texto.** A IA recebe título, autor, categoria, ano, páginas e a descrição da editora, e devolve JSON com tagline, sinopse, 4–6 aprendizados, 2–4 curiosidades, frase e "para quem é".
 5. **Publicação.** Capa validada, legenda montada, envio para todos os chats de `TELEGRAM_CHAT_IDS`, e `markPosted()` incrementa `rounds`.
@@ -160,7 +160,7 @@ O SQLite tem uma tabela `books`:
 | `posted_at` | ISO da última publicação |
 | `work_key` | identidade da obra na Open Library |
 
-O índice `idx_books_rotation` em `(rounds, posted_at)` é o que sustenta a consulta do rodízio. Bancos criados antes da deduplicação recebem a coluna `work_key` por `ALTER TABLE` no boot.
+O rodízio ordena só por `posted_at` (índice `idx_books_posted_at`); `rounds` é contagem e decide qual edição fica em `--prune`. Bancos criados antes da deduplicação recebem a coluna `work_key` por `ALTER TABLE` no boot.
 
 ## Sem IA, sem token
 
@@ -173,7 +173,7 @@ O bot degrada em vez de quebrar:
 
 ## Testes
 
-Os testes usam o runner do Bun (`bun test`) e ficam ao lado do código (`src/*.test.ts`). Hoje cobrem `split` e o fallback de foto/texto do Telegram (`telegram.test.ts`), a legenda/continuação e entrega do post (`deliver.test.ts`), e a validação da capa (`books.test.ts`).
+Os testes usam o runner do Bun (`bun test`) e ficam ao lado do código (`src/*.test.ts`). Hoje cobrem `split` e o fallback de foto/texto do Telegram (`telegram.test.ts`), a legenda/continuação e entrega do post (`deliver.test.ts`), a validação da capa (`books.test.ts`) e o rodízio (`db.test.ts`).
 
 ```bash
 bun run test

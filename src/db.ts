@@ -19,7 +19,8 @@ db.exec(`
     rounds    INTEGER NOT NULL DEFAULT 0,
     work_key  TEXT
   );
-  CREATE INDEX IF NOT EXISTS idx_books_rotation ON books(rounds, posted_at);
+  DROP INDEX IF EXISTS idx_books_rotation;
+  CREATE INDEX IF NOT EXISTS idx_books_posted_at ON books(posted_at);
 `);
 
 // bancos criados antes da deduplicação por obra não têm a coluna
@@ -64,14 +65,15 @@ export function syncCatalog(books: CatalogBook[] = catalog): void {
 }
 
 /**
- * Próximo livro da rotação: menor número de rodadas já postadas, depois o
- * que ficou mais tempo sem aparecer. Nunca repete enquanto houver inédito.
+ * Próximo livro da rotação: os inéditos primeiro, depois o que está há mais tempo
+ * sem aparecer. Não usa `rounds`: um livro novo entra com zero e, ordenando por
+ * rodadas, sairia vários dias seguidos até alcançar os antigos.
  */
 export function nextBook(): BookRow | null {
   return (
     db
       .query<BookRow, []>(
-        "SELECT * FROM books ORDER BY rounds ASC, posted_at ASC NULLS FIRST, slug ASC LIMIT 1",
+        "SELECT * FROM books ORDER BY posted_at ASC NULLS FIRST, slug ASC LIMIT 1",
       )
       .get() ?? null
   );
