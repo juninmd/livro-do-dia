@@ -1,45 +1,52 @@
 # AGENTS.md
 
-livro-do-dia: a Telegram bot that posts one book a day (cover, synopsis, takeaways, trivia, Amazon link). The catalog lives in SQLite; an AI writes the copy through the cluster LiteLLM. `README.md` has the full behavior and the fixed post layout.
-
-## Stack
-
-- Bun, TypeScript, SQLite (`src/db.ts`), node-cron, Telegram Bot API.
-- AI: OpenAI-compatible endpoint (`src/ai.ts`), configured by env.
-- Container: `oven/bun:1-alpine`, data at `/data` (`DB_PATH=/data/store.db`).
+Telegram bot that posts one book a day. One Bun process, SQLite, no server. Behavior in detail: [docs/como-funciona.md](docs/como-funciona.md).
 
 ## Commands
 
 ```bash
-bun install
-bun run dev          # run the bot entry point
-bun run start        # loop mode (scheduled posts)
-bun run post         # post one book now
-bun run preview      # render a post without sending
-bun run typecheck    # tsc --noEmit
+bun install --frozen-lockfile
+bun run preview      # build and print today's post; sends nothing, changes no rotation
 bun run test         # bun test src
-bun run lint         # biome check --write .
+bun run typecheck    # tsc --noEmit
+bunx biome check .   # what CI runs; `bun run lint` is the same with --write
 ```
 
-CI (`ci.yml`) runs typecheck, `biome check`, and tests.
+CI (`ci.yml`) runs typecheck, `biome check` and tests. Run the three before opening a PR.
 
-## Structure
+`bun run dev`, `bun run post` and `bun run start` publish to the real channel when `.env` has a token. Use `preview` to try a change.
 
-- `src/index.ts`: entry point (`--loop`, `--post`, `--preview`).
-- `src/post.ts`: builds the post (`buildPost()`). `src/deliver.ts` and `src/telegram.ts`: delivery.
-- `src/books.ts`, `src/discover.ts`, `src/amazon.ts`: catalog, catalog growth from public APIs, purchase links.
-- `src/ai.ts`: AI copy. `src/db.ts`: SQLite. `src/config/`: catalog and env.
+## Map
 
-## Conventions
+| File | Owns |
+|---|---|
+| `src/index.ts` | flags: `--post`, `--loop`, `--preview`, `--discover`, `--prune` |
+| `src/post.ts` | AI prompt, `buildPost()`, `postDaily()` |
+| `src/deliver.ts` | split between photo caption (1,024 characters) and second message |
+| `src/telegram.ts` | Bot API calls, fallback from Markdown to plain text |
+| `src/books.ts` | Google Books and Open Library metadata, cover check |
+| `src/discover.ts` | catalog growth, validation, deduplication by work key |
+| `src/db.ts` | SQLite schema, `nextBook()` rotation, `markPosted()` |
+| `src/ai.ts` | providers, tolerant JSON parsing |
+| `src/config/` | fixed catalog and environment variables |
 
-- The post layout is fixed. Change it only with tests (`src/deliver.test.ts`, `src/telegram.test.ts`).
-- Config comes from env. Document new variable names in `.env.example`; never commit a real `.env`.
-- Keep the niche and tone described in `README.md`.
+## Rules
 
-## Gotchas
+- Text the reader sees is Brazilian Portuguese; commits are English, conventional (`fix(books): ...`).
+- The post layout is fixed. Change it only with tests and update `docs/como-funciona.md`.
+- No AI-suggested book enters the catalog without a hit in Open Library or Google Books.
+- Curiosities are about the book's text. Never allow sales, prizes or biography in the prompt.
+- A book leaves the queue only after at least one chat received it.
+- New environment variables go in `.env.example` and in the README table. Never commit `.env`.
 
-- `.env.example` sets `NODE_TLS_REJECT_UNAUTHORIZED` for the cluster's self-signed certificate. That disables TLS checks. Use it in development only, never in production.
-- The Telegram bot is the same one used by `evo-agent` (per `.env.example`). Changes to the bot affect both.
+## Traps
+
+- Importing `src/db.ts` opens `DB_PATH` and creates the file. In tests set `env.dbPath = ":memory:"` before a dynamic import.
+- Tests must not reach the network: replace `globalThis.fetch` and restore it in `afterEach`.
+- Markdown is Telegram's legacy mode: no escaping inside bold or italic, so `esc()` removes the markers.
+- Open Library returns nothing to clients without an identifiable `User-Agent`; keep `OPEN_LIBRARY_UA`.
+- `NODE_TLS_REJECT_UNAUTHORIZED=0` in `.env.example` disables TLS checks for the whole process. Development only.
+- `evo-agent` uses the same Telegram bot. Check it before adding polling, a webhook or commands here.
 
 <!-- base-actions-main-policy -->
 ## GitHub Actions — padrão obrigatório (@main)
