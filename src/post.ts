@@ -150,12 +150,15 @@ export async function buildPost(book: BookRow): Promise<BuiltPost> {
   return { cover, ...layoutPost(header, tagline, sections) };
 }
 
-/** Escolhe o livro do dia, monta e publica no Telegram. */
-export async function postDaily(dryRun = false): Promise<void> {
+/**
+ * Escolhe o livro do dia, monta e publica no Telegram.
+ * Retorna false quando o post do dia não saiu.
+ */
+export async function postDaily(dryRun = false): Promise<boolean> {
   const book = nextBook();
   if (!book) {
     console.error("[post] catálogo vazio — rode a sincronização primeiro");
-    return;
+    return false;
   }
   console.log(`[post] livro do dia: ${book.title} — ${book.author}`);
 
@@ -163,7 +166,7 @@ export async function postDaily(dryRun = false): Promise<void> {
 
   if (dryRun) {
     console.log(`\ncapa: ${post.cover || "(sem capa)"}\n\n${post.full}\n`);
-    return;
+    return true;
   }
 
   const delivered = await deliverPost(post);
@@ -171,10 +174,11 @@ export async function postDaily(dryRun = false): Promise<void> {
   // não consome o livro da rotação se nenhum chat recebeu o post
   if (!delivered) {
     console.error(`[post] falha ao entregar no Telegram — ${book.title} segue na fila`);
-    return;
+    return false;
   }
   markPosted(book.slug);
   console.log(`[post] publicado: ${book.title}`);
+  return true;
 }
 
 /** Markdown legado do Telegram: só precisa neutralizar os marcadores. */
