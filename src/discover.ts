@@ -58,7 +58,8 @@ function parseLines(raw: string, fallbackCategory: string): CatalogBook[] {
   const out: CatalogBook[] = [];
   for (const line of raw.split("\n")) {
     const parts = line
-      .replace(/^\s*[-*\d.)]+\s*/, "")
+      // só marcador de lista ("- ", "3. "): número solto é do título ("30 Dias…")
+      .replace(/^\s*(?:[-*•]+|\d+[.)](?!\d))\s*/, "")
       .split("|")
       .map((s) => s.trim());
     if (parts.length < 2) continue;
