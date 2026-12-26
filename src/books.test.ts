@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { coverWorks } from "./books.ts";
+import { coverWorks, fetchBookMeta } from "./books.ts";
 
 const realFetch = globalThis.fetch;
 const headers = (type: string) => ({ headers: { "content-type": type } });
@@ -59,5 +59,60 @@ describe("coverWorks", () => {
 
     expect(await coverWorks("")).toBe(false);
     expect(calls).toBe(1);
+  });
+});
+
+describe("fetchBookMeta", () => {
+  const volume = (title: string, authors?: string[], extra = {}) => ({
+    volumeInfo: {
+      title,
+      authors,
+      language: "pt",
+      description: "d".repeat(200),
+      imageLinks: { thumbnail: "http://capa.test/x.jpg?zoom=1" },
+      ...extra,
+    },
+  });
+  /** Responde a mesma lista em todas as tentativas de busca. */
+  const reply = (...items: unknown[]) => {
+    globalThis.fetch = (async () => Response.json({ items })) as unknown as typeof fetch;
+  };
+
+  test("não usa outro livro só porque está em português e tem capa", async () => {
+    reply(volume("Guia Fictício de Jardinagem", ["Autora Inventada"]));
+    expect(await fetchBookMeta("12 Meses para 1 Milhão", "Ryan Daniel Moran")).toBeNull();
+  });
+
+  test("não usa livro homônimo de outro autor", async () => {
+    reply(volume("Maestria", ["Autora Inventada"]));
+    expect(await fetchBookMeta("Maestria", "Robert Greene")).toBeNull();
+  });
+
+  test("prefere o livro certo sem capa a um parecido com capa", async () => {
+    reply(
+      volume("Maestria Culinária", ["Autora Inventada"]),
+      volume("Maestria", ["Robert Greene"], { language: "en", imageLinks: undefined }),
+    );
+    expect((await fetchBookMeta("Maestria", "Robert Greene"))?.authors).toBe(
+      "Robert Greene",
+    );
+  });
+
+  test("aceita edição com título decorado, autor abreviado ou autor ausente", async () => {
+    reply(
+      volume("Sapiens (Nova edição)", ["Yuval N. Harari"], {
+        subtitle: "Uma breve história da humanidade",
+      }),
+    );
+    const wanted = "Sapiens: Uma Breve História da Humanidade";
+    expect((await fetchBookMeta(wanted, "Yuval Noah Harari"))?.authors).toBe(
+      "Yuval N. Harari",
+    );
+
+    reply(volume("Mindset", undefined));
+    expect(
+      (await fetchBookMeta("Mindset: A Nova Psicologia do Sucesso", "Carol S. Dweck"))
+        ?.title,
+    ).toBe("Mindset");
   });
 });

@@ -46,7 +46,7 @@ export async function fetchBookMeta(
 
   for (const q of queries) {
     const volumes = await search(q);
-    const best = pick(volumes, title);
+    const best = pick(volumes, title, author);
     if (best) return best;
   }
   return null;
@@ -70,17 +70,13 @@ async function search(q: string): Promise<Volume[]> {
   }
 }
 
-/** Pontua por idioma pt, presença de capa/descrição e semelhança do título. */
-function pick(volumes: Volume[], wanted: string): BookMeta | null {
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9 ]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  const target = norm(wanted);
+/**
+ * Entre os volumes que são o livro pedido, pontua por título exato, idioma pt e
+ * presença de capa/descrição.
+ */
+function pick(volumes: Volume[], wanted: string, author: string): BookMeta | null {
+  const target = normalize(wanted);
+  const surname = lastWord(author);
 
   let bestScore = -1;
   let best: BookMeta | null = null;
@@ -88,7 +84,11 @@ function pick(volumes: Volume[], wanted: string): BookMeta | null {
   for (const v of volumes) {
     const info = v.volumeInfo;
     if (!info?.title) continue;
-    const full = norm(`${info.title} ${info.subtitle ?? ""}`);
+    const full = normalize(`${info.title} ${info.subtitle ?? ""}`);
+    // a busca livre traz livros parecidos: idioma e capa não provam que é o mesmo
+    if (!full || !titleMatches(full, target)) continue;
+    if (info.authors?.length && !info.authors.some((a) => normalize(a).includes(surname)))
+      continue;
     let score = 0;
     if (full === target) score += 5;
     else if (full.includes(target) || target.includes(full)) score += 3;
@@ -100,8 +100,16 @@ function pick(volumes: Volume[], wanted: string): BookMeta | null {
       best = toMeta(info);
     }
   }
-  // exige alguma aderência ao título pedido — evita indicar outro livro
-  return bestScore >= 3 ? best : null;
+  return best;
+}
+
+/** Um título contém o outro, ou dividem ao menos metade das palavras do mais curto. */
+function titleMatches(a: string, b: string): boolean {
+  if (a.includes(b) || b.includes(a)) return true;
+  const words = (s: string) => new Set(s.split(" ").filter((w) => w.length > 2));
+  const [wa, wb] = [words(a), words(b)];
+  const shared = [...wa].filter((w) => wb.has(w)).length;
+  return shared > 0 && shared >= Math.min(wa.size, wb.size) / 2;
 }
 
 function toMeta(info: NonNullable<Volume["volumeInfo"]>): BookMeta {
@@ -265,7 +273,7 @@ const normalize = (s: string) =>
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
 const lastWord = (s: string) => normalize(s).split(" ").filter(Boolean).pop() ?? "";
